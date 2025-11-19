@@ -92,10 +92,16 @@ class DatabaseHelper {
   }
 
   /// Update data catatan (edit).
+  /// PERUBAHAN: 'createdAt' tidak di-update agar waktu pembuatan tetap asli.
   Future<int> update(Map<String, dynamic> note) async {
     final db = await instance.database;
     final id = note['id'];
-    return await db.update('notes', note, where: 'id = ?', whereArgs: [id]);
+
+    // Buat salinan map lalu hapus createdAt agar tidak tertimpa.
+    final updateMap = Map<String, dynamic>.from(note);
+    updateMap.remove('createdAt');
+
+    return await db.update('notes', updateMap, where: 'id = ?', whereArgs: [id]);
   }
 
   /// Hapus catatan berdasarkan id-nya.

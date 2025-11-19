@@ -105,7 +105,6 @@ class DetailNoteScreenState extends State<DetailNoteScreen> {
                             Divider(color: Colors.grey.shade400),
 
                             // Bagian tanggal, disusun vertikal agar tidak overflow
-                            // FIXED: dari Row (dua kolom) --> jadi Column (vertikal), overflow hilang!
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -149,13 +148,11 @@ class DetailNoteScreenState extends State<DetailNoteScreen> {
                                 child: ElevatedButton.icon(
                                   onPressed: note != null
                                       ? () {
+                                          // PERUBAHAN: Tidak kirim map title/content lagi,
+                                          // cukup ID agar edit screen memuat catatan asli (createdAt terjaga).
                                           context.push(
-                                            '/edit-note/${note?.id ?? 0}',
-                                            extra: {
-                                              'title': note?.title ?? '',
-                                              'content': note?.content ?? '',
-                                            },
-                                          ); // Navigasi ke EditNoteScreen
+                                            '/edit-note/${note!.id}',
+                                          );
                                         }
                                       : null,
                                   icon: const Icon(Icons.edit,

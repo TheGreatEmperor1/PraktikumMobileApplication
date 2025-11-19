@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../bloc/note_bloc.dart';
 import '../bloc/note_event.dart';
 import '../model/note_model.dart';
+import '../model/database_helper.dart';
 
 /// Halaman EditNoteScreen digunakan untuk membuat atau mengedit catatan.
 /// Form diisi judul dan deskripsi, jika data awal sudah ada maka akan diedit.
@@ -33,36 +34,45 @@ class EditNoteScreenState extends State<EditNoteScreen> {
   late TextEditingController _titleController;
   late TextEditingController _contentController;
 
+  bool _isLoading = false;        // PERUBAHAN: state loading untuk fetch existing note
+  String _loadError = '';         // PERUBAHAN: error saat gagal fetch
+
   @override
   void initState() {
     super.initState();
     // Inisialisasi controller field judul dan konten
     _titleController = TextEditingController();
     _contentController = TextEditingController();
+
+    // PERUBAHAN: Muat note dari database jika ID ada (mode edit).
+    _initNote();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    // Ambil data note dari extra GoRouter jika ada
-    final noteData = GoRouter.of(context)
-        .routerDelegate
-        .currentConfiguration
-        .extra as Map<String, String>?;
-
-    // Inisialisasi note dari parameter atau data GoRouter
-    _note = Note(
-      id: widget.id,
-      title: noteData?['title'] ?? widget.title ?? '',
-      content: noteData?['content'] ?? widget.content ?? '',
-      createdAt: widget.createdAt ?? DateTime.now(),
-      updatedAt: widget.updatedAt,
-    );
-
-    // Set controller dengan data note
-    _titleController.text = _note?.title ?? '';
-    _contentController.text = _note?.content ?? '';
+  /// PERUBAHAN: Mengambil note asli dari DB agar createdAt tidak terganti DateTime.now.
+  Future<void> _initNote() async {
+    if (widget.id != null) {
+      setState(() {
+        _isLoading = true;
+      });
+      try {
+        final existing = await DatabaseHelper.instance.getNoteById(widget.id!);
+        if (existing != null) {
+          _note = existing;
+          _titleController.text = existing.title;
+          _contentController.text = existing.content;
+        } else {
+          _loadError = 'Note not found';
+        }
+      } catch (e) {
+        _loadError = 'Failed to load note: $e';
+      }
+      setState(() {
+        _isLoading = false;
+      });
+    } else {
+      // Mode tambah (note baru)
+      _note = null;
+    }
   }
 
   @override
@@ -91,125 +101,138 @@ class EditNoteScreenState extends State<EditNoteScreen> {
         elevation: 4,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          color: Colors.white,
+            color: Colors.white,
           onPressed: () {
             context.pop(); // Kembali ke screen sebelumnya
           },
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Card input judul dan deskripsi
-            Card(
-              elevation: 5,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    // Input judul note
-                    TextField(
-                      controller: _titleController,
-                      decoration: InputDecoration(
-                        labelText: 'Title',
-                        labelStyle: TextStyle(color: customOrange),
-                        filled: true,
-                        fillColor: Colors.orange.shade50,
-                        border: OutlineInputBorder(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _loadError.isNotEmpty
+              ? Center(child: Text(_loadError))
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Card input judul dan deskripsi
+                      Card(
+                        elevation: 5,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: customOrange),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Input deskripsi note
-                    TextField(
-                      controller: _contentController,
-                      maxLines: 5,
-                      decoration: InputDecoration(
-                        labelText: 'Description',
-                        labelStyle: TextStyle(color: customOrange),
-                        filled: true,
-                        fillColor: Colors.orange.shade50,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: customOrange),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Tampilkan tanggal jika note sudah ada
-                    if (_note != null)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Created on: ${_note!.formattedCreatedAt}',
-                            style: TextStyle(color: Colors.grey.shade600),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20.0),
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 16),
+                              // Input judul note
+                              TextField(
+                                controller: _titleController,
+                                decoration: InputDecoration(
+                                  labelText: 'Title',
+                                  labelStyle: TextStyle(color: customOrange),
+                                  filled: true,
+                                  fillColor: Colors.orange.shade50,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide:
+                                        BorderSide(color: customOrange),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              // Input deskripsi note
+                              TextField(
+                                controller: _contentController,
+                                maxLines: 5,
+                                decoration: InputDecoration(
+                                  labelText: 'Description',
+                                  labelStyle: TextStyle(color: customOrange),
+                                  filled: true,
+                                  fillColor: Colors.orange.shade50,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide:
+                                        BorderSide(color: customOrange),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              // Tampilkan tanggal jika note sudah ada
+                              if (_note != null)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Created on: ${_note!.formattedCreatedAt}',
+                                      style: TextStyle(
+                                          color: Colors.grey.shade600),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Last updated: ${_note!.formattedUpdatedAt}',
+                                      style: TextStyle(
+                                          color: Colors.grey.shade600),
+                                    ),
+                                  ],
+                                ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Last updated: ${_note!.formattedUpdatedAt}',
-                            style: TextStyle(color: Colors.grey.shade600),
-                          ),
-                        ],
+                        ),
                       ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            // Tombol Save/Update
-            ElevatedButton(
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.pressed)) {
-                    return darkOrange;
-                  }
-                  return customOrange;
-                }),
-                foregroundColor: WidgetStateProperty.all(Colors.white),
-                overlayColor:
-                    // ignore: deprecated_member_use
-                    WidgetStateProperty.all(Colors.orange.withOpacity(0.1)),
-                padding: WidgetStateProperty.all(
-                  const EdgeInsets.symmetric(vertical: 16.0),
-                ),
-                shape: WidgetStateProperty.all(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                      const SizedBox(height: 32),
+                      // Tombol Save/Update
+                      ElevatedButton(
+                        style: ButtonStyle(
+                          backgroundColor:
+                              WidgetStateProperty.resolveWith((states) {
+                            if (states.contains(WidgetState.pressed)) {
+                              return darkOrange;
+                            }
+                            return customOrange;
+                          }),
+                          foregroundColor:
+                              WidgetStateProperty.all(Colors.white),
+                          overlayColor:
+                              WidgetStateProperty.all(
+                                  Colors.orange.withOpacity(0.1)),
+                          padding: WidgetStateProperty.all(
+                            const EdgeInsets.symmetric(vertical: 16.0),
+                          ),
+                          shape: WidgetStateProperty.all(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          elevation:
+                              WidgetStateProperty.resolveWith((states) {
+                            return states.contains(WidgetState.pressed)
+                                ? 2
+                                : 4;
+                          }),
+                        ),
+                        onPressed: _saveNote, // Simpan perubahan note
+                        child: Text(
+                          _note?.id == null ? 'Add Notes' : 'Update Notes',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                elevation: WidgetStateProperty.resolveWith((states) {
-                  return states.contains(WidgetState.pressed) ? 2 : 4;
-                }),
-              ),
-              onPressed: _saveNote, // Simpan perubahan note
-              child: Text(
-                _note?.id == null ? 'Add Notes' : 'Update Notes',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -229,27 +252,30 @@ class EditNoteScreenState extends State<EditNoteScreen> {
       return;
     }
 
-    // Buat objek Note baru dari input, dengan tanggal update sekarang
-    final updatedNote = Note(
-      id: _note?.id, // Jika ada ID, update, jika tidak, tambah
-      title: title,
-      content: content,
-      createdAt: _note?.createdAt ?? DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
-
-    // Kirim event Add atau Update ke Bloc
-    if (updatedNote.id == null) {
-      BlocProvider.of<NoteBloc>(context).add(AddNote(updatedNote));
-    } else {
-      BlocProvider.of<NoteBloc>(context).add(UpdateNote(updatedNote));
+    if (_note == null) {
+      // Tambah note baru: createdAt & updatedAt dari konstruktor
+      final newNote = Note(
+        title: title,
+        content: content,
+      );
+      BlocProvider.of<NoteBloc>(context).add(AddNote(newNote));
+      context.pop();
+      return;
     }
 
-    // Tutup layar edit dan navigasi ke detail note
-    context.pop();
-    context.go(
-      '/detail-note/${updatedNote.id}',
-      extra: updatedNote,
+    // Update: pertahankan createdAt asli
+    final updatedNote = Note(
+      id: _note!.id,
+      title: title,
+      content: content,
+      createdAt: _note!.createdAt, // DIPERTAHANKAN
+      updatedAt: DateTime.now(),   // Diubah ke waktu sekarang
     );
+
+    BlocProvider.of<NoteBloc>(context).add(UpdateNote(updatedNote));
+
+    // Tutup layar edit
+    context.pop();
+    // (Navigasi ke detail bisa ditambah jika diperlukan, dibiarkan minimal sesuai instruksi)
   }
 }

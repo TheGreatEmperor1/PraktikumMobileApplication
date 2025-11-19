@@ -28,18 +28,14 @@ class AppRouter {
           return DetailNoteScreen(id: id);
         },
       ),
-      // Route untuk edit catatan, menerima ID, title, dan content sebagai parameter/query params
+      // Route untuk edit catatan, menerima hanya ID.
+      // PERUBAHAN: title & content tidak lagi dipassing via query params agar
+      // edit screen dapat memuat data asli dari database (createdAt tidak hilang).
       GoRoute(
         path: '/edit-note/:id',
         builder: (context, state) {
           final id = int.tryParse(state.params['id'] ?? '0') ?? 0;
-          final title = state.queryParams['title'] ?? '';
-          final content = state.queryParams['content'] ?? '';
-          return EditNoteScreen(
-            id: id,
-            title: title,
-            content: content,
-          );
+          return EditNoteScreen(id: id);
         },
       ),
     ],

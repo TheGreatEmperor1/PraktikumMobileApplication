@@ -72,6 +72,7 @@ class NoteBloc extends Bloc<NoteEvent, NoteState> {
 
   /// Handler untuk event UpdateNote.
   /// Mengedit data catatan yang sudah ada lalu reload daftar catatan.
+  /// PERUBAHAN: createdAt tidak disentuh (dipertahankan dari event.note).
   Future<void> _onUpdateNote(UpdateNote event, Emitter<NoteState> emit) async {
     try {
       // Buat objek Note baru dengan waktu updated sekarang.
